@@ -1,0 +1,31 @@
+# Custom exclusions
+data/
+__pycache__/
+venv/
+ 
+# VS Code specific files
+.vscode/
+!.vscode/extensions.json
+*.code-workspace
+ 
+# Python standard distributions
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+.env
+*.spec
+ 
+# Unit test / coverage reports
+htmlcov/
+.pytest_cache/
+.coverage
+.coverage.*
+ 
+# Jupyter Notebook
+.ipynb_checkpoints
+ 
+# IDEs and other editors
+.idea/
+*.swp
