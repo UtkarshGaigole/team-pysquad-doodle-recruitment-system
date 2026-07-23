@@ -2,3 +2,6 @@ pandas
 scikit-learn
 pytest
 jupyter
+requests
+matplotlib
+seaborn
