@@ -1,15 +1,43 @@
 """
 Data Preprocessing Pipeline for Doodle Recruitment.
-Handles data cleaning and feature engineering.
+
+Handles data cleaning and feature engineering for the GitHub candidate
+dataset. The pipeline is organized into modular, composable functions:
+
+    1. ``clean_data``        -- normalizes columns, types, and missing values
+    2. ``engineer_features`` -- derives ML-ready features and the target label
+    3. ``run_pipeline``      -- orchestrates load -> clean -> engineer -> save
 """
 
 import os
+
 import pandas as pd
 
 
 def clean_data(df: pd.DataFrame) -> pd.DataFrame:
-    """Clean all columns in the GitHub candidate dataset."""
+    """Clean all columns in the GitHub candidate dataset.
 
+    Performs the following steps:
+        - Standardizes column names (lowercase, snake_case, stripped).
+        - Drops duplicate GitHub users based on ``login``.
+        - Drops rows missing the required ``login`` or ``id`` fields.
+        - Strips whitespace in string columns and fills missing or empty
+          values with the placeholder ``"unknown"`` (empty strings would
+          otherwise round-trip as NaN through CSV).
+        - Lowercases ``login``, ``twitter_username``, and ``email``.
+        - Casts boolean columns (``hireable``, ``site_admin``) with a
+          ``False`` default.
+        - Coerces numeric columns to integers with a ``0`` default.
+        - Parses ``created_at`` / ``updated_at`` into datetimes.
+        - Fills any remaining missing values with ``0``.
+
+    Args:
+        df: Raw candidate DataFrame as loaded from CSV.
+
+    Returns:
+        A cleaned copy of the input DataFrame with a reset index. The
+        input DataFrame is not modified.
+    """
     df = df.copy()
 
     # -----------------------------
@@ -30,14 +58,16 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     # -----------------------------
     # Remove rows without login or id
     # -----------------------------
-    required_columns = [col for col in ["login", "id"] if col in df.columns]
+    required_columns: list[str] = [
+        col for col in ["login", "id"] if col in df.columns
+    ]
     if required_columns:
         df.dropna(subset=required_columns, inplace=True)
 
     # -----------------------------
     # String columns
     # -----------------------------
-    string_columns = [
+    string_columns: list[str] = [
         "login",
         "node_id",
         "avatar_url",
@@ -71,6 +101,9 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
                 .fillna("")
                 .astype(str)
                 .str.strip()
+                # Empty strings round-trip as NaN through CSV, so use an
+                # explicit placeholder to guarantee a null-free output file.
+                .replace("", "unknown")
             )
 
     # Lowercase selected fields
@@ -92,7 +125,7 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     # -----------------------------
     # Numeric columns
     # -----------------------------
-    numeric_columns = [
+    numeric_columns: list[str] = [
         "id",
         "public_repos",
         "public_gists",
@@ -126,8 +159,31 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Creates engineered features for ML."""
+    """Create engineered features for ML.
 
+    Adds the following columns:
+        - ``repo_to_follower_ratio``: ``public_repos`` divided by
+          ``followers`` (zero follower counts are treated as 1 to avoid
+          division by zero).
+        - ``engagement_score``: weighted score,
+          ``0.6 * public_repos + 0.4 * followers``.
+        - ``is_high_profile``: 1 if ``followers`` > 50, else 0.
+        - ``target_label``: simulated binary label; 1 if
+          ``engagement_score`` > 20 or the user is hireable, else 0.
+
+    Also encodes existing columns as integers:
+        - ``hireable`` / ``site_admin``: bool -> 0/1.
+        - ``type``: "User" -> 0, "Organization" -> 1 (unknown -> 0).
+
+    Args:
+        df: Cleaned candidate DataFrame (output of :func:`clean_data`).
+            Must contain ``public_repos``, ``followers``, and
+            ``hireable`` columns.
+
+    Returns:
+        A copy of the input DataFrame with engineered feature columns
+        appended. The input DataFrame is not modified.
+    """
     df = df.copy()
 
     # -----------------------------
@@ -190,17 +246,29 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def run_pipeline(input_path: str, output_path: str):
-    """Executes the preprocessing pipeline."""
+def run_pipeline(input_path: str, output_path: str) -> None:
+    """Execute the full preprocessing pipeline.
 
+    Loads the raw candidate CSV, cleans it, engineers features, and
+    writes the processed dataset to ``output_path``. Parent directories
+    of ``output_path`` are created if they do not exist.
+
+    Args:
+        input_path: Path to the raw candidates CSV file.
+        output_path: Destination path for the processed CSV file.
+
+    Returns:
+        None. The processed DataFrame is written to disk as a side
+        effect.
+    """
     print(f"Loading raw data from {input_path}...")
-    df = pd.read_csv(input_path)
+    df: pd.DataFrame = pd.read_csv(input_path)
 
     print("Cleaning data...")
-    df_clean = clean_data(df)
+    df_clean: pd.DataFrame = clean_data(df)
 
     print("Engineering features...")
-    df_final = engineer_features(df_clean)
+    df_final: pd.DataFrame = engineer_features(df_clean)
 
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
@@ -210,7 +278,7 @@ def run_pipeline(input_path: str, output_path: str):
 
 
 if __name__ == "__main__":
-    INPUT = "data/raw/candidates_raw.csv"
-    OUTPUT = "data/processed/candidates_processed.csv"
+    INPUT: str = "data/raw/candidates_raw.csv"
+    OUTPUT: str = "data/processed/candidates_processed.csv"
 
     run_pipeline(INPUT, OUTPUT)
