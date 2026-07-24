@@ -83,20 +83,53 @@ def train_model(X_train, y_train):
 
 
 def evaluate_model(model, X_test, y_test):
-    """Generates performance metrics."""
+    """
+    Evaluates the trained Random Forest model.
+
+    Generates:
+    - Confusion Matrix
+    - Classification Report (Precision, Recall, F1-score)
+    - Feature Importances (if available)
+
+    Parameters
+    ----------
+    model : RandomForestClassifier
+        Trained machine learning model.
+
+    X_test : pd.DataFrame
+        Test feature data.
+
+    y_test : pd.Series
+        Actual target labels.
+    """
+
+    # Predict on test data
     predictions = model.predict(X_test)
-    
-    print("\n--- Confusion Matrix ---")
-    print(confusion_matrix(y_test, predictions))
-    
-    print("\n--- Classification Report ---")
-    print(classification_report(y_test, predictions))
-    
-    # Best Practice: Display feature importances
-    if hasattr(model, 'feature_importances_'):
-        importances = pd.Series(model.feature_importances_, index=X_test.columns)
-        print("\n--- Feature Importances ---")
-        print(importances.sort_values(ascending=False))
+
+    # Generate confusion matrix
+    cm = confusion_matrix(y_test, predictions)
+
+    # Generate classification report
+    report = classification_report(y_test, predictions)
+
+    print("\n========== Model Evaluation ==========")
+
+    print("\nConfusion Matrix:")
+    print(cm)
+
+    print("\nClassification Report:")
+    print(report)
+
+    # Display feature importances
+    if hasattr(model, "feature_importances_"):
+        print("\nFeature Importances:")
+
+        feature_importance = pd.Series(
+            model.feature_importances_,
+            index=X_test.columns
+        ).sort_values(ascending=False)
+
+        print(feature_importance)
 
 def save_model(model, output_path: str):
     """Serializes the model to disk."""
@@ -105,20 +138,20 @@ def save_model(model, output_path: str):
     print(f"Model saved to {output_path}")
 
 if __name__ == "__main__":
-    INPUT = "../../data/processed/candidates_processed.csv"
-    MODEL_OUT = "../../models/rf_model.pkl"
-    
+    INPUT = "data/processed/candidates_processed.csv"
+    MODEL_OUT = "models/rf_model.pkl"
+
     print("Loading data...")
     df = pd.read_csv(INPUT)
-    
+
     print("Splitting data...")
     X_train, X_test, y_train, y_test = split_data(df)
-    
+
     print("Training model...")
     model = train_model(X_train, y_train)
-    
+
     print("Evaluating model...")
     evaluate_model(model, X_test, y_test)
-    
+
     print("Saving model...")
     save_model(model, MODEL_OUT)
