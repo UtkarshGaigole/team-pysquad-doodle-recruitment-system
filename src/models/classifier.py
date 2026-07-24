@@ -9,23 +9,78 @@ from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, confusion_matrix
 
-def split_data(df: pd.DataFrame, target_col: str = 'target_label'):
-    """Splits data into training and testing sets."""
-    X = df.drop(columns=[target_col, 'username'], errors='ignore')
+
+# Data Splitting
+
+
+def split_data(df: pd.DataFrame,
+               target_col: str = "target_label",
+               test_size: float = 0.2,
+               random_state: int = 42):
+    """
+    Splits dataframe into training and testing sets.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Input dataframe
+
+    target_col : str
+        Target column name
+
+    test_size : float
+        Test dataset size
+
+    random_state : int
+        Seed for reproducibility
+
+    Returns
+    -------
+    X_train, X_test, y_train, y_test
+    """
+
+    if target_col not in df.columns:
+        raise ValueError(f"{target_col} not found in dataframe.")
+
+    # Remove non-feature columns
+    X = df.drop(columns=[target_col, "username"], errors="ignore")
+
     y = df[target_col]
-    
-    # Best Practice: Random state ensures reproducible results
+
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
+        X,
+        y,
+        test_size=test_size,
+        random_state=random_state,
+        stratify=y
     )
+
     return X_train, X_test, y_train, y_test
 
-def train_model(X_train, y_train) -> RandomForestClassifier:
-    """Trains the Random Forest model."""
-    # Start with a simple configuration
-    model = RandomForestClassifier(n_estimators=100, max_depth=5, random_state=42)
+
+
+# Model Training
+
+def train_model(X_train, y_train):
+    """
+    Train Random Forest classifier.
+
+    Returns
+    -------
+    RandomForestClassifier
+    """
+
+    model = RandomForestClassifier(
+        n_estimators=200,
+        max_depth=8,
+        random_state=42,
+        n_jobs=-1
+    )
+
     model.fit(X_train, y_train)
+
     return model
+
 
 def evaluate_model(model, X_test, y_test):
     """Generates performance metrics."""
