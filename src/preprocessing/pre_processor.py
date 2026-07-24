@@ -210,7 +210,7 @@ def run_pipeline(input_path: str, output_path: str):
 
 
 if __name__ == "__main__":
-    INPUT = "../../data/raw/candidates_raw.csv"
-    OUTPUT = "../../data/processed/candidates_processed.csv"
+    INPUT = "data/raw/candidates_raw.csv"
+    OUTPUT = "data/processed/candidates_processed.csv"
 
     run_pipeline(INPUT, OUTPUT)
