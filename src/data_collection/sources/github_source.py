@@ -1,20 +1,17 @@
 """
 GitHub Data Source
 
-Responsible for fetching candidate data from GitHub.
+Responsible for fetching candidate data from the GitHub API.
 """
 
 import requests
 import pandas as pd
 import time
-from collections import Counter
 
 BASE_URL = "https://api.github.com"
 
-# Leave empty if you don't have one 
-#Can add login total to avoid hitting requests limit
-#Optional to add for larger requests
-GITHUB_TOKEN = ""
+# Optional: Add your GitHub Personal Access Token
+GITHUB_TOKEN = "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"
 
 HEADERS = {}
 
@@ -23,12 +20,17 @@ if GITHUB_TOKEN:
 
 
 class GitHubSource:
+    """
+    GitHub implementation of the candidate data source.
+    """
 
     def __init__(self, per_page=30):
         self.per_page = per_page
 
-
-    def get_users(self):
+    def _get_users(self):
+        """
+        Fetch a list of GitHub users.
+        """
         url = f"{BASE_URL}/users?per_page={self.per_page}"
 
         response = requests.get(url, headers=HEADERS, timeout=10)
@@ -36,9 +38,10 @@ class GitHubSource:
 
         return response.json()
 
- 
-    def get_user_details(self, username):
-
+    def _get_user_details(self, username):
+        """
+        Fetch detailed information for a GitHub user.
+        """
         url = f"{BASE_URL}/users/{username}"
 
         response = requests.get(url, headers=HEADERS, timeout=10)
@@ -46,120 +49,38 @@ class GitHubSource:
 
         return response.json()
 
-    # ----------------------------------------------------
-    # Repositories
-    # ----------------------------------------------------
+    def fetch_candidates(self) -> pd.DataFrame:
+        """
+        Fetch candidate information from GitHub.
 
-    def get_repositories(self, username):
+        Returns:
+            pd.DataFrame
+        """
 
-        url = f"{BASE_URL}/users/{username}/repos?per_page=100"
+        users = self._get_users()
 
-        response = requests.get(url, headers=HEADERS, timeout=10)
-        response.raise_for_status()
+        all_candidates = []
 
-        return response.json()
+        print(f"Found {len(users)} GitHub users")
 
-    # ----------------------------------------------------
-    # Aggregate Repository Statistics
-    # ----------------------------------------------------
-
-    def extract_repo_metrics(self, repos):
-
-        total_stars = 0
-        total_forks = 0
-        total_watchers = 0
-        total_open_issues = 0
-
-        languages = Counter()
-
-        for repo in repos:
-
-            total_stars += repo.get("stargazers_count", 0)
-            total_forks += repo.get("forks_count", 0)
-            total_watchers += repo.get("watchers_count", 0)
-            total_open_issues += repo.get("open_issues_count", 0)
-
-            language = repo.get("language")
-
-            if language:
-                languages[language] += 1
-
-        return {
-            "total_stars": total_stars,
-            "total_forks": total_forks,
-            "total_watchers": total_watchers,
-            "total_open_issues": total_open_issues,
-            "languages": ", ".join(languages.keys())
-        }
-
-    # ----------------------------------------------------
-    # Main Function
-    # ----------------------------------------------------
-
-    def fetch_candidates(self):
-
-        users = self.get_users()
-
-        candidates = []
-
-        print(f"\nFound {len(users)} GitHub users\n")
-
-        for index, user in enumerate(users, start=1):
+        for i, user in enumerate(users, start=1):
 
             username = user["login"]
 
-            print(f"[{index}/{len(users)}] Fetching {username}")
+            print(f"[{i}/{len(users)}] Fetching {username}")
 
             try:
 
-                profile = self.get_user_details(username)
+                details = self._get_user_details(username)
 
-                repos = self.get_repositories(username)
+                # Store ALL returned attributes
+                all_candidates.append(details)
 
-                repo_metrics = self.extract_repo_metrics(repos)
-
-                candidate = {
-
-                    # ---------------- Profile ---------------- #
-
-                    "username": profile.get("login"),
-                    "name": profile.get("name"),
-                    "bio": profile.get("bio"),
-                    "company": profile.get("company"),
-                    "location": profile.get("location"),
-                    "blog": profile.get("blog"),
-                    "email": profile.get("email"),
-                    "twitter": profile.get("twitter_username"),
-                    "hireable": profile.get("hireable"),
-
-                    # ---------------- Statistics ---------------- #
-
-                    "followers": profile.get("followers"),
-                    "following": profile.get("following"),
-                    "public_repos": profile.get("public_repos"),
-                    "public_gists": profile.get("public_gists"),
-
-                    # ---------------- Dates ---------------- #
-
-                    "created_at": profile.get("created_at"),
-                    "updated_at": profile.get("updated_at"),
-
-                    # ---------------- Repository Metrics ---------------- #
-
-                    "total_stars": repo_metrics["total_stars"],
-                    "total_forks": repo_metrics["total_forks"],
-                    "total_watchers": repo_metrics["total_watchers"],
-                    "total_open_issues": repo_metrics["total_open_issues"],
-                    "languages": repo_metrics["languages"]
-
-                }
-
-                candidates.append(candidate)
-
+                # Respect GitHub rate limits
                 time.sleep(0.5)
 
             except requests.exceptions.RequestException as e:
 
                 print(f"Error fetching {username}: {e}")
 
-        return pd.DataFrame(candidates)
+        return pd.json_normalize(all_candidates)
