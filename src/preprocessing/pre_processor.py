@@ -19,12 +19,13 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
 
     Performs the following steps:
         - Standardizes column names (lowercase, snake_case, stripped).
-        - Drops duplicate GitHub users based on ``login``.
         - Drops rows missing the required ``login`` or ``id`` fields.
         - Strips whitespace in string columns and fills missing or empty
           values with the placeholder ``"unknown"`` (empty strings would
           otherwise round-trip as NaN through CSV).
         - Lowercases ``login``, ``twitter_username``, and ``email``.
+        - Drops duplicate GitHub users based on the lowercased ``login``
+          (GitHub logins are case-insensitive).
         - Casts boolean columns (``hireable``, ``site_admin``) with a
           ``False`` default.
         - Coerces numeric columns to integers with a ``0`` default.
@@ -48,12 +49,6 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
         .str.lower()
         .str.replace(" ", "_")
     )
-
-    # -----------------------------
-    # Remove duplicate GitHub users
-    # -----------------------------
-    if "login" in df.columns:
-        df.drop_duplicates(subset="login", inplace=True)
 
     # -----------------------------
     # Remove rows without login or id
@@ -110,6 +105,13 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     for col in ["login", "twitter_username", "email"]:
         if col in df.columns:
             df[col] = df[col].str.lower()
+
+    # -----------------------------
+    # Remove duplicate GitHub users
+    # (after lowercasing — GitHub logins are case-insensitive)
+    # -----------------------------
+    if "login" in df.columns:
+        df.drop_duplicates(subset="login", inplace=True)
 
     # -----------------------------
     # Boolean columns
