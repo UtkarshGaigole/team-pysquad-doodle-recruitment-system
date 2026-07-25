@@ -8,6 +8,7 @@ import requests
 import pandas as pd
 BASE_URL = "https://api.github.com"
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")  # Recommended
+#print("Token loaded:", GITHUB_TOKEN is not None)
 HEADERS = {
    "Accept": "application/vnd.github+json"
 }
@@ -41,7 +42,7 @@ class GitHubSource:
        response = requests.get(url, headers=HEADERS, timeout=10)
        response.raise_for_status()
        return response.json()
-   def fetch_candidates(self) -> pd.DataFrame:
+   def fetch_candidates(self, usernames=None):
        """
        Fetch candidate information from GitHub.
        """
