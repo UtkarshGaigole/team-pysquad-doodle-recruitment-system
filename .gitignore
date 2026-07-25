@@ -1,31 +1,51 @@
-# Custom exclusions
-data/
+# ---------------------------------------------------------------
+# Data — never push processed candidate data (contains PII:
+# names, emails, locations of real GitHub users)
+# ---------------------------------------------------------------
+data/processed/candidates_processed.csv
+
+# Safety net: ignore any processed outputs, keep the folder tracked
+data/processed/*
+!data/processed/.gitkeep
+
+# Optional: uncomment to also keep the raw dataset out of the repo
+# data/raw/candidates_raw.csv
+
+# ---------------------------------------------------------------
+# Models — never track serialized models (they can become massive)
+# ---------------------------------------------------------------
+*.pkl
+*.joblib
+
+
+# ---------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------
 __pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
 venv/
- 
-# VS Code specific files
-.vscode/
-!.vscode/extensions.json
-*.code-workspace
- 
-# Python standard distributions
-*.pyc
-*.pyo
-*.pyd
-.Python
 env/
-.env
-*.spec
- 
-# Unit test / coverage reports
-htmlcov/
+
+# ---------------------------------------------------------------
+# Testing
+# ---------------------------------------------------------------
 .pytest_cache/
 .coverage
-.coverage.*
- 
-# Jupyter Notebook
-.ipynb_checkpoints
- 
-# IDEs and other editors
+htmlcov/
+
+# ---------------------------------------------------------------
+# Jupyter
+# ---------------------------------------------------------------
+.ipynb_checkpoints/
+
+# ---------------------------------------------------------------
+# IDE / OS
+# ---------------------------------------------------------------
 .idea/
-*.swp
+.vscode/
+.DS_Store
