@@ -169,6 +169,44 @@ class TestEngineerFeatures:
         ]:
             assert col in featured_df.columns, col
 
+
+    def test_single_row(self):
+        """Pipeline should correctly process a single-row DataFrame."""
+        df = pd.DataFrame({
+            "login": ["john"],
+            "id": [1],
+            "public_repos": [5],
+            "followers": [10],
+            "hireable": [True],
+            "site_admin": [False],
+            "type": ["User"]
+        })
+
+        cleaned = clean_data(df)
+        featured = engineer_features(cleaned)
+
+        # Only one row should remain
+        assert len(featured) == 1
+
+        # Engineered columns should exist
+        for col in [
+            "repo_to_follower_ratio",
+            "engagement_score",
+            "is_high_profile",
+            "target_label",
+        ]:
+            assert col in featured.columns
+
+        # Encoded values
+        assert featured["hireable"].iloc[0] == 1
+        assert featured["site_admin"].iloc[0] == 0
+        assert featured["type"].iloc[0] == 0  # User -> 0
+
+        # Feature calculations
+        assert featured["repo_to_follower_ratio"].iloc[0] == pytest.approx(0.5)
+        assert featured["engagement_score"].iloc[0] == pytest.approx(7.0)
+        
+
     def test_input_not_mutated(self, feature_input):
         original = feature_input.copy(deep=True)
         engineer_features(feature_input)
