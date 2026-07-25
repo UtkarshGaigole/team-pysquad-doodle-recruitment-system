@@ -1,18 +1,15 @@
 import streamlit as st
 
-
 st.set_page_config(
     page_title="HushHush Recruiter",
-    page_icon="🤖",
+    page_icon="💼",
     layout="wide",
 )
-
 
 dashboard = st.Page(
     "views/Dashboard.py",
     title="Dashboard",
     icon="🏠",
-    default=True,
 )
 
 analytics = st.Page(
@@ -33,10 +30,16 @@ applications = st.Page(
     icon="📋",
 )
 
-prediction = st.Page(
+candidate_portal = st.Page(
     "views/Predict.py",
-    title="ML Prediction",
-    icon="🤖",
+    title="Candidate Portal",
+    icon="💼",
+)
+
+coding_challenge = st.Page(
+    "views/Challenge.py",
+    title="Coding Challenge",
+    icon="💻",
 )
 
 about = st.Page(
@@ -45,16 +48,16 @@ about = st.Page(
     icon="ℹ️",
 )
 
-
-pg = st.navigation(
+navigation = st.navigation(
     [
         dashboard,
         analytics,
         all_candidates,
         applications,
-        prediction,
+        candidate_portal,
+        coding_challenge,
         about,
     ]
 )
 
-pg.run()
+navigation.run()

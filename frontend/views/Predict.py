@@ -3,31 +3,14 @@ from pathlib import Path
 
 import streamlit as st
 
+ROOT = Path(__file__).resolve().parents[2]
 
-# =========================================================
-# Project Root
-# =========================================================
-
-# Predict.py:
-# project/frontend/views/Predict.py
-# parents[2] = project root
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
-
-# =========================================================
-# Project Imports
-# =========================================================
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
 
 from main import predict_candidate
-from utils.database import insert_candidate
+from utils.database import insert_application
 
-
-# =========================================================
-# Page Configuration
-# =========================================================
 
 st.set_page_config(
     page_title="Candidate Application Portal",
@@ -35,38 +18,20 @@ st.set_page_config(
     layout="centered",
 )
 
-
-# =========================================================
-# Header
-# =========================================================
-
 st.title("💼 Candidate Application Portal")
 
 st.write(
-    "Enter your GitHub username and coding challenge score "
-    "to submit your application."
+    "Enter your GitHub username to submit your application. "
+    "Your GitHub profile will be evaluated during the initial ML screening stage."
 )
 
 st.divider()
 
-
-# =========================================================
-# Application Form
-# =========================================================
-
-with st.form("candidate_application_form"):
+with st.form("application_form"):
 
     username = st.text_input(
         "GitHub Username",
         placeholder="e.g. mojombo",
-    )
-
-    coding_score = st.slider(
-        "Coding Challenge Score",
-        min_value=0,
-        max_value=10,
-        value=5,
-        step=1,
     )
 
     submitted = st.form_submit_button(
@@ -74,178 +39,78 @@ with st.form("candidate_application_form"):
         use_container_width=True,
     )
 
-
-# =========================================================
-# Application Processing
-# =========================================================
-
 if submitted:
 
-    username = username.strip()
-
-    # ---------------------------------------------
-    # Validation
-    # ---------------------------------------------
+    username = username.strip().lower()
 
     if not username:
 
-        st.warning(
-            "Please enter a GitHub username."
-        )
+        st.warning("Please enter a GitHub username.")
 
     else:
 
         try:
 
-            with st.spinner(
-                f"Evaluating candidate '{username}'..."
-            ):
-
-                # ---------------------------------
-                # Run ML Prediction
-                # ---------------------------------
+            with st.spinner("Evaluating candidate..."):
 
                 result = predict_candidate(username)
 
-                recommendation = result["recommendation"]
-                confidence = result["confidence"]
+                # Safely read values
+                prediction = result.get("prediction")
+                probability = result.get("probability")
+                screening_status = result.get("screening_status")
 
-                # ---------------------------------
-                # Store Application in SQLite
-                # ---------------------------------
-
-                insert_candidate(
+                application_id = insert_application(
                     username=result["username"],
-                    coding_score=coding_score,
-                    recommendation=recommendation,
-                    confidence=confidence,
+                    ml_prediction=prediction,
+                    ml_probability=probability,
+                    screening_status=screening_status,
                 )
 
-            # -------------------------------------
-            # Display Result
-            # -------------------------------------
+            st.success("Application submitted successfully!")
 
-            if recommendation == "HIRE":
+            st.subheader("Initial Screening")
 
-                st.success(
-                    "✅ Application submitted successfully!"
+            st.metric(
+                "GitHub Username",
+                result["username"],
+            )
+
+            st.metric(
+                "ML Hire Probability",
+                f"{probability:.1%}" if probability is not None else "N/A",
+            )
+
+            if screening_status == "SHORTLISTED":
+
+                st.success("✅ SHORTLISTED")
+
+                st.info(
+                    "Congratulations! You passed the initial ML screening.\n\n"
+                    "A coding challenge invitation has been sent."
                 )
 
-                st.subheader("Recommendation")
-
-                st.success("HIRE")
+                print("\n" + "=" * 60)
+                print("MOCK EMAIL")
+                print("=" * 60)
+                print(f"To: {username}@github.com")
+                print("Subject: Coding Challenge Invitation\n")
+                print("Congratulations!")
+                print("You passed the ML screening.")
+                print(f"Hire Probability: {probability:.1%}")
+                print(f"Application ID: {application_id}")
+                print("=" * 60)
 
             else:
 
-                st.success(
-                    "✅ Application submitted successfully!"
+                st.error("❌ REJECTED")
+
+                st.warning(
+                    "Unfortunately, you did not pass the initial ML screening."
                 )
-
-                st.subheader("Recommendation")
-
-                st.error("REJECT")
-
-            # -------------------------------------
-            # Metrics
-            # -------------------------------------
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-
-                st.metric(
-                    "Coding Challenge",
-                    f"{coding_score}/10",
-                )
-
-            with col2:
-
-                if confidence is not None:
-
-                    st.metric(
-                        "Model Confidence",
-                        f"{confidence:.1%}",
-                    )
-
-                else:
-
-                    st.metric(
-                        "Model Confidence",
-                        "N/A",
-                    )
-
-            # -------------------------------------
-            # Mock Email Notification
-            # Milestone 6 Requirement
-            # -------------------------------------
-
-            print("\n")
-            print("=" * 50)
-            print("MOCK EMAIL NOTIFICATION")
-            print("=" * 50)
-            print(f"To: {result['username']}@github.com")
-            print("Subject: Doodle Recruitment Application")
-            print()
-            print(
-                f"Your application has been evaluated."
-            )
-            print(
-                f"Recommendation: {recommendation}"
-            )
-            print(
-                f"Coding Challenge Score: "
-                f"{coding_score}/10"
-            )
-
-            if confidence is not None:
-                print(
-                    f"Model Confidence: "
-                    f"{confidence:.1%}"
-                )
-
-            print("=" * 50)
-            print()
-
-
-        # =================================================
-        # Candidate Not Found / Other Errors
-        # =================================================
-
-        except ValueError as e:
-
-            st.error(str(e))
-
-        except FileNotFoundError as e:
-
-            st.error(str(e))
 
         except Exception as e:
 
-            st.error(
-                f"Application could not be processed: {e}"
-            )
+            import traceback
 
-
-# =========================================================
-# Information
-# =========================================================
-
-st.divider()
-
-with st.expander(
-    "How does candidate evaluation work?"
-):
-
-    st.write(
-        """
-        The recruitment system evaluates candidate data using
-        a trained Random Forest machine learning model.
-
-        Candidate features are retrieved from the processed
-        recruitment dataset and passed to the model.
-
-        The application, coding challenge score, model
-        recommendation, and confidence are then stored in
-        the recruitment database.
-        """
-    )
+            st.exception(traceback.format_exc())

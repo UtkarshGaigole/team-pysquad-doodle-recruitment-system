@@ -1,13 +1,10 @@
 """
 Main Entry Point for Doodle Recruitment System.
 
-Provides CLI evaluation and reusable prediction functionality
+Provides CLI evaluation and reusable ML screening functionality
 for the Streamlit frontend.
 
-Candidate features are loaded from the SQLite database.
-
-Usage:
-    python main.py mojombo
+Candidate features are loaded from SQLite.
 """
 
 import argparse
@@ -35,13 +32,10 @@ def load_model():
     return joblib.load(MODEL_PATH)
 
 
-def get_candidate(username: str) -> pd.DataFrame:
+def get_candidate(username: str):
     """Retrieve a candidate profile from SQLite."""
 
-    username = username.strip()
-
-    if not username:
-        raise ValueError("Username cannot be empty.")
+    username = username.strip().lower()
 
     candidate_df = get_candidate_profile(username)
 
@@ -53,8 +47,8 @@ def get_candidate(username: str) -> pd.DataFrame:
     return candidate_df
 
 
-def prepare_features(candidate_df: pd.DataFrame) -> pd.DataFrame:
-    """Prepare candidate features for the trained model."""
+def prepare_features(candidate_df: pd.DataFrame):
+    """Prepare model features using the same logic as training."""
 
     X = candidate_df.select_dtypes(include=["number"]).copy()
 
@@ -70,14 +64,16 @@ def prepare_features(candidate_df: pd.DataFrame) -> pd.DataFrame:
 
     if X.empty:
         raise ValueError(
-            "No valid model features were found for this candidate."
+            "No valid model features found for this candidate."
         )
 
     return X
 
 
 def predict_candidate(username: str) -> dict:
-    """Run the ML prediction for a candidate stored in SQLite."""
+    """Run initial ML screening for a candidate."""
+
+    username = username.strip().lower()
 
     candidate_df = get_candidate(username)
 
@@ -88,55 +84,84 @@ def predict_candidate(username: str) -> dict:
     if hasattr(model, "feature_names_in_"):
         expected_features = list(model.feature_names_in_)
 
-        missing_features = [
+        missing = [
             feature
             for feature in expected_features
             if feature not in X.columns
         ]
 
-        if missing_features:
+        if missing:
             raise ValueError(
-                "Missing model features: "
-                + ", ".join(missing_features)
+                f"Missing model features: {missing}"
             )
 
         X = X[expected_features]
 
     prediction = int(model.predict(X)[0])
 
-    confidence = None
+    hire_probability = None
 
     if hasattr(model, "predict_proba"):
         probabilities = model.predict_proba(X)[0]
-        confidence = float(max(probabilities))
 
-    recommendation = "HIRE" if prediction == 1 else "REJECT"
+        classes = list(model.classes_)
 
-    candidate = candidate_df.iloc[0]
+        if 1 in classes:
+            hire_index = classes.index(1)
+            hire_probability = float(
+                probabilities[hire_index]
+            )
+
+    screening_status = (
+        "SHORTLISTED"
+        if prediction == 1
+        else "REJECTED"
+    )
 
     return {
-        "username": str(candidate["login"]),
+        "username": username,
         "prediction": prediction,
-        "recommendation": recommendation,
-        "confidence": confidence,
-        "candidate": candidate.to_dict(),
+        "probability": hire_probability,
+        "screening_status": screening_status,
+        "candidate": candidate_df.iloc[0].to_dict(),
     }
 
 
-def evaluate_candidate(username: str) -> dict:
-    """Display the candidate prediction in the CLI."""
+def evaluate_coding_score(score: int) -> str:
+    """Convert coding challenge score into final hiring decision."""
+
+    if not 0 <= score <= 10:
+        raise ValueError(
+            "Coding score must be between 0 and 10."
+        )
+
+    if score >= 8:
+        return "HIRE"
+
+    if score >= 5:
+        return "REVIEW"
+
+    return "REJECT"
+
+
+def evaluate_candidate(username: str):
+    """CLI wrapper for initial ML screening."""
 
     print("\nDoodle Recruitment System\n")
+
     print(f"Searching candidate: {username}")
 
     result = predict_candidate(username)
 
-    print("\nResult")
-    print(f"Candidate      : {result['username']}")
-    print(f"Recommendation : {result['recommendation']}")
+    print("\nInitial Screening")
+    print(f"Candidate        : {result['username']}")
+    print(f"Screening Status : {result['screening_status']}")
 
-    if result["confidence"] is not None:
-        print(f"Confidence     : {result['confidence']:.2%}")
+    if result["probability"] is not None:
+        print(
+            f"Hire Probability : "
+            f"{result['probability']:.2%}"
+        )
 
     print()
 
@@ -144,10 +169,8 @@ def evaluate_candidate(username: str) -> dict:
 
 
 def main():
-    """Run the command-line interface."""
-
     parser = argparse.ArgumentParser(
-        description="Evaluate a candidate."
+        description="Run initial ML screening for a candidate."
     )
 
     parser.add_argument(

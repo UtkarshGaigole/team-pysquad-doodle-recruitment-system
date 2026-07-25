@@ -9,146 +9,158 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
 
-from utils.database import get_all_candidates
-
+from utils.database import get_all_applications
 
 st.set_page_config(
-    page_title="Candidates | HushHush Recruiter",
-    page_icon="👥",
+    page_title="Applications",
+    page_icon="📋",
     layout="wide",
 )
 
-st.title("👥 Candidate Applications")
+st.title("📋 Recruitment Applications")
 
 st.write(
-    "Review candidate applications, coding challenge scores, "
-    "ML recommendations, and prediction confidence."
+    "Track candidates from application to final hiring decision."
 )
 
 st.divider()
 
 try:
-    df = get_all_candidates()
+
+    df = get_all_applications()
+
 except Exception as e:
-    st.error(f"Could not load candidate applications: {e}")
+
+    st.error(f"Database error: {e}")
+
     st.stop()
 
 if df.empty:
-    st.info("No candidate applications have been submitted yet.")
+
+    st.info("No applications have been submitted yet.")
+
     st.stop()
 
-total_candidates = len(df)
-hire_count = (df["recommendation"] == "HIRE").sum()
-reject_count = (df["recommendation"] == "REJECT").sum()
-avg_score = df["coding_score"].mean()
+total = len(df)
 
-col1, col2, col3, col4 = st.columns(4)
+shortlisted = (
+    df["screening_status"] == "SHORTLISTED"
+).sum()
 
-with col1:
-    st.metric(
-        "Total Applications",
-        total_candidates,
-    )
+pending = (
+    (df["screening_status"] == "SHORTLISTED")
+    &
+    (df["coding_score"].isna())
+).sum()
 
-with col2:
-    st.metric(
-        "Hire",
-        int(hire_count),
-    )
+hired = (
+    df["final_status"] == "HIRE"
+).sum()
 
-with col3:
-    st.metric(
-        "Reject",
-        int(reject_count),
-    )
+rejected = (
+    (
+        df["screening_status"] == "REJECTED"
+    ).sum()
+    +
+    (
+        df["final_status"] == "REJECT"
+    ).sum()
+)
 
-with col4:
-    st.metric(
-        "Avg. Coding Score",
-        f"{avg_score:.1f}/10",
-    )
+c1, c2, c3, c4, c5 = st.columns(5)
 
-st.divider()
+c1.metric(
+    "Applications",
+    total,
+)
 
-st.subheader("Filter Applications")
+c2.metric(
+    "Shortlisted",
+    int(shortlisted),
+)
 
-col1, col2 = st.columns(2)
+c3.metric(
+    "Pending Coding",
+    int(pending),
+)
 
-with col1:
-    recommendation_filter = st.selectbox(
-        "Recommendation",
-        ["All", "HIRE", "REJECT"],
-    )
+c4.metric(
+    "Hired",
+    int(hired),
+)
 
-with col2:
-    search_username = st.text_input(
-        "Search GitHub Username",
-        placeholder="Enter username...",
-    )
-
-filtered_df = df.copy()
-
-if recommendation_filter != "All":
-    filtered_df = filtered_df[
-        filtered_df["recommendation"] == recommendation_filter
-    ]
-
-if search_username:
-    filtered_df = filtered_df[
-        filtered_df["username"]
-        .astype(str)
-        .str.contains(search_username, case=False, na=False)
-    ]
+c5.metric(
+    "Rejected",
+    int(rejected),
+)
 
 st.divider()
 
-st.subheader("Applications")
+search = st.text_input(
+    "Search Username",
+    placeholder="e.g. mojombo",
+)
 
-if filtered_df.empty:
-    st.warning("No applications match the selected filters.")
-else:
-    display_df = filtered_df.copy()
+if search:
 
-    display_df["confidence"] = (
-        pd.to_numeric(
-            display_df["confidence"],
-            errors="coerce",
+    df = df[
+        df["username"]
+        .str.contains(
+            search,
+            case=False,
+            na=False,
         )
-        .mul(100)
-        .round(1)
-    )
+    ]
 
-    display_df = display_df.rename(
-        columns={
-            "id": "ID",
-            "username": "GitHub Username",
-            "coding_score": "Coding Score",
-            "recommendation": "Recommendation",
-            "confidence": "Confidence (%)",
-            "applied_at": "Applied At",
-        }
-    )
+display = df.copy()
 
-    st.dataframe(
-        display_df,
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "ID": st.column_config.NumberColumn(
-                "ID",
-                format="%d",
-            ),
-            "Coding Score": st.column_config.NumberColumn(
-                "Coding Score",
-                format="%d / 10",
-            ),
-            "Confidence (%)": st.column_config.NumberColumn(
-                "Confidence",
-                format="%.1f%%",
-            ),
-        },
-    )
+display["ml_probability"] = display[
+    "ml_probability"
+].apply(
+    lambda x:
+    f"{x:.1%}"
+    if pd.notna(x)
+    else "-"
+)
 
-    st.caption(
-        f"Showing {len(filtered_df)} of {total_candidates} applications."
-    )
+display["coding_score"] = display[
+    "coding_score"
+].apply(
+    lambda x:
+    f"{int(x)}/10"
+    if pd.notna(x)
+    else "Pending"
+)
+
+display["final_status"] = display[
+    "final_status"
+].fillna("Pending")
+
+display = display.rename(
+    columns={
+        "username": "GitHub Username",
+        "screening_status": "ML Screening",
+        "ml_probability": "ML Score",
+        "coding_score": "Coding Score",
+        "final_status": "Final Decision",
+        "applied_at": "Applied At",
+    }
+)
+
+st.subheader("Application Pipeline")
+
+st.dataframe(
+    display[
+        [
+            "id",
+            "GitHub Username",
+            "ML Screening",
+            "ML Score",
+            "Coding Score",
+            "Final Decision",
+            "Applied At",
+        ]
+    ],
+    use_container_width=True,
+    hide_index=True,
+)
