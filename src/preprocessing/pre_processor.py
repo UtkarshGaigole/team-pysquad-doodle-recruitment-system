@@ -29,7 +29,7 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
         - Casts boolean columns (``hireable``, ``site_admin``) with a
           ``False`` default.
         - Coerces numeric columns to integers with a ``0`` default.
-        - Parses ``created_at`` / ``updated_at`` into datetimes.
+        - Parses ``created_at`` / ``updated_at`` into UTC datetimes;\n          unparseable or missing dates become the Unix epoch sentinel.
         - Fills any remaining missing values with ``0``.
 
     Args:
@@ -148,12 +148,19 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     # -----------------------------
     for col in ["created_at", "updated_at"]:
         if col in df.columns:
-            df[col] = pd.to_datetime(df[col], errors="coerce")
+            df[col] = pd.to_datetime(df[col], errors="coerce", utc=True)
+            # Unparseable/missing dates become NaT; fill with the Unix
+            # epoch sentinel to preserve the no-null guarantee. (fillna(0)
+            # on a datetime column raises a TypeError.)
+            df[col] = df[col].fillna(pd.Timestamp(0, tz="UTC"))
 
     # -----------------------------
-    # Fill remaining missing values
+    # Fill remaining missing values (non-datetime columns only)
     # -----------------------------
-    df.fillna(0, inplace=True)
+    non_datetime = df.columns[
+        ~df.dtypes.astype(str).str.startswith("datetime")
+    ]
+    df[non_datetime] = df[non_datetime].fillna(0)
 
     df.reset_index(drop=True, inplace=True)
 
@@ -246,6 +253,24 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     ).astype(int)
 
     return df
+
+
+def process_df(df: pd.DataFrame) -> pd.DataFrame:
+    """Run cleaning + feature engineering fully in memory.
+
+    Convenience wrapper for single-user / on-demand flows (e.g. a
+    DataFrame returned by ``DataCollector.collect(usernames="octocat")``)
+    where nothing should be read from or written to disk. Works for
+    DataFrames of any size, including a single row.
+
+    Args:
+        df: Raw candidate DataFrame (CSV- or API-shaped).
+
+    Returns:
+        The processed DataFrame with engineered features and
+        ``target_label``.
+    """
+    return engineer_features(clean_data(df))
 
 
 def run_pipeline(input_path: str, output_path: str) -> None:
