@@ -13,6 +13,8 @@ import os
 
 import pandas as pd
 
+from src.data_contract import drop_pii, validate_dataframe
+
 
 def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     """Clean all columns in the GitHub candidate dataset.
@@ -171,6 +173,8 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     """Create engineered features for ML.
 
     Adds the following columns:
+        - ``account_age_days``: days since the GitHub account was
+          created (0 for rows whose date was unparseable).
         - ``repo_to_follower_ratio``: ``public_repos`` divided by
           ``followers`` (zero follower counts are treated as 1 to avoid
           division by zero).
@@ -194,6 +198,26 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
         appended. The input DataFrame is not modified.
     """
     df = df.copy()
+
+    # -----------------------------
+    # Account Age (days)
+    # -----------------------------
+    # Older accounts carry a longer public track record. Rows whose
+    # created_at was unparseable were filled with the Unix epoch
+    # sentinel in clean_data; a real age for those would be a fake
+    # ~20,000 days, so they are set to 0 instead.
+    if "created_at" in df.columns:
+        age = (
+            pd.Timestamp.now(tz="UTC") - df["created_at"]
+        ).dt.days
+
+        epoch_sentinel = df["created_at"] == pd.Timestamp(0, tz="UTC")
+
+        df["account_age_days"] = (
+            age.where(~epoch_sentinel, 0)
+            .clip(lower=0)
+            .astype(int)
+        )
 
     # -----------------------------
     # Repository-to-Follower Ratio
@@ -270,7 +294,9 @@ def process_df(df: pd.DataFrame) -> pd.DataFrame:
         The processed DataFrame with engineered features and
         ``target_label``.
     """
-    return engineer_features(clean_data(df))
+    return validate_dataframe(
+        engineer_features(drop_pii(clean_data(df)))
+    )
 
 
 def run_pipeline(input_path: str, output_path: str) -> None:
@@ -294,8 +320,14 @@ def run_pipeline(input_path: str, output_path: str) -> None:
     print("Cleaning data...")
     df_clean: pd.DataFrame = clean_data(df)
 
+    print("Removing PII columns (data minimization)...")
+    df_clean = drop_pii(df_clean)
+
     print("Engineering features...")
     df_final: pd.DataFrame = engineer_features(df_clean)
+
+    print("Validating against the data contract...")
+    validate_dataframe(df_final)
 
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 

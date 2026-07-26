@@ -3,6 +3,8 @@ import sqlite3
 
 import pandas as pd
 
+from src.data_contract import PII_COLUMNS
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -34,20 +36,15 @@ CANDIDATE_COLUMNS = [
     "type",
     "user_view_type",
     "site_admin",
-    "name",
-    "company",
     "blog",
-    "location",
-    "email",
     "hireable",
-    "bio",
-    "twitter_username",
     "public_repos",
     "public_gists",
     "followers",
     "following",
     "created_at",
     "updated_at",
+    "account_age_days",
     "repo_to_follower_ratio",
     "engagement_score",
     "is_high_profile",
@@ -91,20 +88,15 @@ def _create_candidate_table(conn):
             type INTEGER,
             user_view_type TEXT,
             site_admin INTEGER,
-            name TEXT,
-            company TEXT,
             blog TEXT,
-            location TEXT,
-            email TEXT,
             hireable INTEGER,
-            bio TEXT,
-            twitter_username TEXT,
             public_repos INTEGER,
             public_gists INTEGER,
             followers INTEGER,
             following INTEGER,
             created_at TEXT,
             updated_at TEXT,
+            account_age_days INTEGER,
             repo_to_follower_ratio REAL,
             engagement_score REAL,
             is_high_profile INTEGER,
@@ -139,6 +131,21 @@ def _candidate_table_needs_migration(conn):
     login_is_primary_key = login_info[5] == 1
 
     if not login_is_primary_key:
+        return True
+
+    # Also migrate when the schema is missing newer columns
+    # (e.g. account_age_days added after the DB was first created).
+    existing_columns = {row[1] for row in table_info}
+
+    missing_columns = set(CANDIDATE_COLUMNS) - existing_columns
+
+    if missing_columns:
+        return True
+
+    # Also migrate when the table still carries PII columns from
+    # before the data-minimization change; rebuilding the table
+    # scrubs them (GDPR data minimization).
+    if existing_columns & set(PII_COLUMNS):
         return True
 
     return False
@@ -190,20 +197,15 @@ def _migrate_candidate_table(conn):
             type INTEGER,
             user_view_type TEXT,
             site_admin INTEGER,
-            name TEXT,
-            company TEXT,
             blog TEXT,
-            location TEXT,
-            email TEXT,
             hireable INTEGER,
-            bio TEXT,
-            twitter_username TEXT,
             public_repos INTEGER,
             public_gists INTEGER,
             followers INTEGER,
             following INTEGER,
             created_at TEXT,
             updated_at TEXT,
+            account_age_days INTEGER,
             repo_to_follower_ratio REAL,
             engagement_score REAL,
             is_high_profile INTEGER,
@@ -262,6 +264,33 @@ def _migrate_candidate_table(conn):
         FROM candidate_profiles
         """
     ).fetchone()[0]
+
+    # Backfill account_age_days for rows migrated from a schema
+    # that predates the column. created_at is stored as an ISO
+    # string, which SQLite's julianday() parses directly.
+    conn.execute(
+        """
+        UPDATE candidate_profiles
+        SET account_age_days = MAX(
+            CAST(
+                julianday('now') - julianday(created_at)
+                AS INTEGER
+            ),
+            0
+        )
+        WHERE account_age_days IS NULL
+          AND created_at IS NOT NULL
+          AND julianday(created_at) IS NOT NULL
+        """
+    )
+
+    conn.execute(
+        """
+        UPDATE candidate_profiles
+        SET account_age_days = 0
+        WHERE account_age_days IS NULL
+        """
+    )
 
     print(
         f"Schema repaired. {new_count} candidate(s) preserved."

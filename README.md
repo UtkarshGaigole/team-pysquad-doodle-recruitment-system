@@ -43,9 +43,12 @@ Shortlisted candidates proceed to a simulated technical interview. Recruiters ca
 ### Combined Recruitment Evaluation
 The final decision combines information from both stages of the recruitment process to prevent the final decision from depending entirely on one coding score, allowing strong GitHub profiles to contribute to the overall assessment. 
 
-**Example Weighted Evaluation:**
-*   **ML Screening:** 60%
-*   **Coding Challenge:** 40%
+**Weighted Evaluation:**
+*   **ML Screening:** 40%
+*   **Coding Challenge:** 60%
+*   **Technical minimum:** a coding score below 4/10 results in REJECT regardless of the ML score
+
+**Decision thresholds:** combined score ≥ 80% → HIRE · ≥ 60% → REVIEW · otherwise REJECT
 
 *(Note: The scoring system in this project is a simulation for educational purposes and should not be interpreted as a production hiring methodology.)*
 
@@ -75,6 +78,22 @@ The final decision combines information from both stages of the recruitment proc
 | **Candidate Portal** | Interface for candidates to apply. | Submit GitHub username, perform initial ML screening, and inform candidates of their progression status. |
 | **Coding Challenge** | Technical assessment simulation for recruiters. | Select a shortlisted candidate, review ML probability, assign a coding score, calculate the final assessment, and store the result. |
 | **About** | Project documentation. | Information about the project, workflow, technologies, and system objectives. |
+
+---
+
+## Data Privacy (GDPR)
+
+The problem statement requires the system to respect data privacy when analyzing publicly available data points. Publicly accessible data is still personal data under the GDPR, so the system applies the following principles:
+
+**Data minimization (Art. 5(1)(c)):** The screening model only needs activity metrics (repositories, gists, followers, following, account age). PII columns returned by the GitHub API — `name`, `email`, `location`, `bio`, `twitter_username`, `company` — are stripped at every persistence boundary by `drop_pii()` in `src/data_contract.py`, so they are never written to the raw CSV, the processed CSV, or the SQLite database. The database schema does not even contain these columns; a schema migration automatically scrubs them from databases created before this change.
+
+**Lawful basis (Art. 6(1)(f)):** Processing rests on legitimate interest — evaluating publicly shared professional activity for recruitment, comparable to a recruiter viewing a public profile. Only the minimal data needed for that purpose is retained.
+
+**Identification and contact:** The GitHub `login` is retained because it is strictly necessary to identify, screen, and contact a candidate. Any profile URL can be derived from it on demand rather than stored.
+
+**Retention:** Candidate profiles are kept only for the duration of the recruitment simulation and can be fully removed by deleting `data/` contents. A production system would add defined retention periods, a right-to-erasure workflow, and candidate notification at first contact (Art. 14).
+
+*(This is a student project; the measures above demonstrate privacy-by-design principles rather than a complete GDPR compliance program.)*
 
 ---
 
