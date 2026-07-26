@@ -187,6 +187,35 @@ def main():
     except Exception as e:
         print(f"\nERROR: {e}")
         sys.exit(1)
+        
+
+def evaluate_final_candidate(
+    ml_probability: float,
+    coding_score: int,
+):
+    """Combine ML screening and coding challenge performance."""
+
+    ml_score = ml_probability * 100
+    coding_percentage = coding_score * 10
+
+    final_score = (
+        ml_score * 0.40
+        + coding_percentage * 0.60
+    )
+
+    if coding_score < 4:
+        final_status = "REJECT"
+
+    elif final_score >= 80:
+        final_status = "HIRE"
+
+    elif final_score >= 60:
+        final_status = "REVIEW"
+
+    else:
+        final_status = "REJECT"
+
+    return final_status, final_score
 
 
 if __name__ == "__main__":

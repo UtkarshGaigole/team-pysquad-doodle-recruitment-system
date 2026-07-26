@@ -9,8 +9,10 @@ if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
 
 from main import predict_candidate
-from utils.database import insert_application
-
+from utils.database import (
+    insert_application,
+    application_exists,
+)
 
 st.set_page_config(
     page_title="Candidate Application Portal",
@@ -21,8 +23,13 @@ st.set_page_config(
 st.title("💼 Candidate Application Portal")
 
 st.write(
-    "Enter your GitHub username to submit your application. "
-    "Your GitHub profile will be evaluated during the initial ML screening stage."
+    """
+Submit your GitHub username to begin the recruitment process.
+
+The system performs an initial Machine Learning screening based on
+your GitHub profile. Candidates who pass this stage are invited to
+complete a coding challenge.
+"""
 )
 
 st.divider()
@@ -46,71 +53,163 @@ if submitted:
     if not username:
 
         st.warning("Please enter a GitHub username.")
+        st.stop()
 
-    else:
+    # Prevent duplicate applications
+    if application_exists(username):
 
-        try:
+        st.warning(
+            f"⚠️ '{username}' already has an active application."
+        )
 
-            with st.spinner("Evaluating candidate..."):
+        st.info(
+            "Please complete or delete the existing application "
+            "before submitting another one."
+        )
 
-                result = predict_candidate(username)
+        st.stop()
 
-                # Safely read values
-                prediction = result.get("prediction")
-                probability = result.get("probability")
-                screening_status = result.get("screening_status")
+    try:
 
-                application_id = insert_application(
-                    username=result["username"],
-                    ml_prediction=prediction,
-                    ml_probability=probability,
-                    screening_status=screening_status,
-                )
+        with st.spinner("Running Machine Learning screening..."):
 
-            st.success("Application submitted successfully!")
+            result = predict_candidate(username)
 
-            st.subheader("Initial Screening")
+        prediction = result["prediction"]
+        probability = result["probability"]
+        screening_status = result["screening_status"]
+
+        application_id = insert_application(
+            username=result["username"],
+            ml_prediction=prediction,
+            ml_probability=probability,
+            screening_status=screening_status,
+        )
+
+        st.success("✅ Application submitted successfully!")
+
+        st.divider()
+
+        st.subheader("Initial Screening Result")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
 
             st.metric(
                 "GitHub Username",
                 result["username"],
             )
 
+        with col2:
+
             st.metric(
                 "ML Hire Probability",
-                f"{probability:.1%}" if probability is not None else "N/A",
+                f"{probability:.1%}",
             )
 
-            if screening_status == "SHORTLISTED":
+        if screening_status == "SHORTLISTED":
 
-                st.success("✅ SHORTLISTED")
+            st.success("✅ SHORTLISTED")
 
-                st.info(
-                    "Congratulations! You passed the initial ML screening.\n\n"
-                    "A coding challenge invitation has been sent."
-                )
+            st.info(
+                """
+Congratulations!
 
-                print("\n" + "=" * 60)
-                print("MOCK EMAIL")
-                print("=" * 60)
-                print(f"To: {username}@github.com")
-                print("Subject: Coding Challenge Invitation\n")
-                print("Congratulations!")
-                print("You passed the ML screening.")
-                print(f"Hire Probability: {probability:.1%}")
-                print(f"Application ID: {application_id}")
-                print("=" * 60)
+You successfully passed the initial Machine Learning screening.
 
-            else:
+The next stage is a technical coding challenge.
+A recruiter can now evaluate your coding performance
+from the **Coding Challenge** page.
+"""
+            )
 
-                st.error("❌ REJECTED")
+            st.code(
+                f"""
+MOCK EMAIL
 
-                st.warning(
-                    "Unfortunately, you did not pass the initial ML screening."
-                )
+To: {username}@github.com
 
-        except Exception as e:
+Subject: Coding Challenge Invitation
 
-            import traceback
+Congratulations!
 
-            st.exception(traceback.format_exc())
+You passed the Machine Learning screening.
+
+GitHub Hire Probability:
+{probability:.1%}
+
+Application ID:
+{application_id}
+
+Please proceed to the Coding Challenge stage.
+""",
+                language="text",
+            )
+
+            print(
+                "\n"
+                "=====================================================\n"
+                "MOCK EMAIL\n"
+                "=====================================================\n"
+                f"Candidate      : {username}\n"
+                f"Probability    : {probability:.1%}\n"
+                f"Application ID : {application_id}\n"
+                "=====================================================\n"
+            )
+
+        else:
+
+            st.error("❌ REJECTED")
+
+            st.warning(
+                """
+Unfortunately, the candidate did not pass
+the initial Machine Learning screening.
+
+No coding challenge will be scheduled.
+"""
+            )
+
+    except ValueError as e:
+
+        st.error(str(e))
+
+    except FileNotFoundError as e:
+
+        st.error(str(e))
+
+    except Exception as e:
+
+        st.error(f"Application could not be processed:\n{e}")
+
+st.divider()
+
+with st.expander("ℹ️ Recruitment Workflow"):
+
+    st.markdown(
+        """
+### Recruitment Process
+
+1. Candidate submits GitHub username.
+
+2. Machine Learning model evaluates GitHub profile.
+
+3. Candidate is either:
+
+   - ✅ SHORTLISTED
+   - ❌ REJECTED
+
+4. Shortlisted candidates proceed to the Coding Challenge.
+
+5. Recruiter enters coding score.
+
+6. Final hiring decision is recorded.
+
+---
+
+This simulates a real AI-assisted recruitment workflow where
+Machine Learning supports initial screening while recruiters
+make the final hiring decision after technical evaluation.
+"""
+    )

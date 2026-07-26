@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
 
-from main import evaluate_coding_score
+from main import evaluate_final_candidate
 from utils.database import (
     get_pending_challenges,
     update_coding_result,
@@ -24,13 +24,10 @@ st.title("💻 Coding Challenge Simulation")
 
 st.write(
     """
-    This page simulates the technical interview stage.
+    This page simulates the technical assessment stage.
 
-    Candidates who successfully pass the Machine Learning screening
-    are invited to complete a coding challenge.
-
-    The recruiter evaluates the candidate and records the final hiring
-    decision based on the coding assessment.
+    The final recruitment decision combines the candidate's
+    **ML profile assessment** with their **coding challenge performance**.
     """
 )
 
@@ -39,7 +36,6 @@ st.divider()
 applications = get_pending_challenges()
 
 if applications.empty:
-
     st.success("🎉 No candidates are waiting for coding assessment.")
     st.stop()
 
@@ -55,6 +51,8 @@ candidate_id = st.selectbox(
 candidate = applications[
     applications["id"] == candidate_id
 ].iloc[0]
+
+ml_probability = float(candidate["ml_probability"])
 
 st.subheader("👤 Candidate Summary")
 
@@ -74,38 +72,57 @@ with col2:
 
 with col3:
     st.metric(
-        "ML Hire Probability",
-        f"{candidate['ml_probability']:.1%}",
+        "ML Screening Score",
+        f"{ml_probability:.1%}",
     )
 
 st.success(
-    "Candidate successfully passed the Machine Learning screening."
+    "Candidate passed the initial ML screening and "
+    "progressed to the technical assessment."
 )
 
 st.divider()
 
-st.subheader("📝 Technical Interview")
+st.subheader("⚖️ Final Assessment Formula")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    st.metric(
+        "ML Profile Assessment",
+        "40%",
+    )
+
+with col2:
+    st.metric(
+        "Coding Challenge",
+        "60%",
+    )
+
+st.caption(
+    "The ML score represents the model's assessment of the candidate's "
+    "GitHub profile. Coding performance receives the larger weight in "
+    "the final assessment."
+)
+
+st.divider()
+
+st.subheader("📝 Technical Assessment")
 
 st.info(
     """
-The coding challenge simulates a technical interview.
+Suggested areas to consider while assigning the coding score:
 
-Suggested evaluation:
-
-• Code correctness
-
-• Algorithm efficiency
-
-• Problem solving
-
-• Code readability
-
-• Communication
+• Code correctness  
+• Problem solving  
+• Algorithm efficiency  
+• Code readability  
+• Technical understanding
 """
 )
 
 coding_score = st.slider(
-    "Overall Coding Score",
+    "Coding Challenge Score",
     min_value=0,
     max_value=10,
     value=7,
@@ -113,23 +130,85 @@ coding_score = st.slider(
 
 st.progress(coding_score / 10)
 
-if coding_score >= 8:
+coding_percentage = coding_score * 10
 
-    predicted = "✅ HIRE"
-
-elif coding_score >= 5:
-
-    predicted = "🟨 REVIEW"
-
-else:
-
-    predicted = "❌ REJECT"
-
-st.subheader("Predicted Decision")
-
-st.info(predicted)
+final_status, final_score = evaluate_final_candidate(
+    ml_probability=ml_probability,
+    coding_score=coding_score,
+)
 
 st.divider()
+
+st.subheader("📊 Assessment Breakdown")
+
+col1, col2, col3 = st.columns(3)
+
+with col1:
+    st.metric(
+        "ML Score",
+        f"{ml_probability:.1%}",
+    )
+
+with col2:
+    st.metric(
+        "Coding Score",
+        f"{coding_score}/10",
+    )
+
+with col3:
+    st.metric(
+        "Combined Score",
+        f"{final_score:.1f}%",
+    )
+
+st.write(
+    f"""
+**Calculation**
+
+ML contribution:
+
+{ml_probability * 100:.1f}% × 40% = \
+{ml_probability * 100 * 0.40:.1f}
+
+Coding contribution:
+
+{coding_percentage:.0f}% × 60% = \
+{coding_percentage * 0.60:.1f}
+
+**Combined Score = {final_score:.1f}%**
+"""
+)
+
+st.subheader("Predicted Final Decision")
+
+if final_status == "HIRE":
+    st.success("✅ HIRE")
+
+elif final_status == "REVIEW":
+    st.warning("🟨 REVIEW")
+
+else:
+    st.error("❌ REJECT")
+
+if coding_score < 4:
+    st.warning(
+        "The coding score is below the minimum technical threshold "
+        "of 4/10, so the candidate cannot be hired regardless of "
+        "the ML screening score."
+    )
+
+st.divider()
+
+st.subheader("Decision Rules")
+
+st.markdown(
+    """
+- **HIRE:** Combined score ≥ 80%
+- **REVIEW:** Combined score ≥ 60%
+- **REJECT:** Combined score < 60%
+- **Technical minimum:** Coding score below 4/10 results in REJECT
+"""
+)
 
 submit = st.button(
     "Finalize Recruitment Decision",
@@ -139,9 +218,9 @@ submit = st.button(
 if submit:
 
     try:
-
-        final_status = evaluate_coding_score(
-            coding_score
+        final_status, final_score = evaluate_final_candidate(
+            ml_probability=ml_probability,
+            coding_score=coding_score,
         )
 
         update_coding_result(
@@ -154,51 +233,46 @@ if submit:
             "Recruitment database updated successfully."
         )
 
+        st.divider()
+
         st.subheader("📄 Final Assessment")
 
-        c1, c2 = st.columns(2)
+        col1, col2, col3 = st.columns(3)
 
-        with c1:
+        with col1:
+            st.metric(
+                "ML Score",
+                f"{ml_probability:.1%}",
+            )
 
+        with col2:
             st.metric(
                 "Coding Score",
                 f"{coding_score}/10",
             )
 
-        with c2:
-
+        with col3:
             st.metric(
-                "Final Decision",
-                final_status,
+                "Final Score",
+                f"{final_score:.1f}%",
             )
 
         if final_status == "HIRE":
 
             st.success(
-                """
-Congratulations!
-
-The candidate successfully completed
-the recruitment process.
-"""
+                "✅ Final Decision: HIRE"
             )
 
         elif final_status == "REVIEW":
 
             st.warning(
-                """
-Candidate requires additional review
-or another interview round.
-"""
+                "🟨 Final Decision: REVIEW"
             )
 
         else:
 
             st.error(
-                """
-Candidate did not meet the minimum
-technical requirements.
-"""
+                "❌ Final Decision: REJECT"
             )
 
         st.divider()
@@ -209,17 +283,19 @@ technical requirements.
             f"""
 To: {candidate['username']}@github.com
 
-Subject:
-Recruitment Decision
+Subject: Recruitment Assessment Result
 
 Hello {candidate['username']},
 
-Coding Challenge Score : {coding_score}/10
+Your technical assessment has been completed.
 
-Final Decision : {final_status}
+ML Screening Score : {ml_probability:.1%}
+Coding Score       : {coding_score}/10
+Combined Score     : {final_score:.1f}%
 
-Thank you for participating in the
-recruitment process.
+Final Decision     : {final_status}
+
+Thank you for participating in the recruitment process.
 
 Regards,
 HushHush Recruiter
@@ -229,19 +305,21 @@ HushHush Recruiter
 
         print(
             "\n"
-            "=====================================================\n"
-            "HR FINAL DECISION EMAIL\n"
-            "=====================================================\n"
-            f"Candidate      : {candidate['username']}\n"
-            f"Coding Score   : {coding_score}/10\n"
-            f"Final Decision : {final_status}\n"
-            "=====================================================\n"
+            "HR FINAL DECISION\n"
+            f"Candidate: {candidate['username']}\n"
+            f"ML Score: {ml_probability:.1%}\n"
+            f"Coding Score: {coding_score}/10\n"
+            f"Combined Score: {final_score:.1f}%\n"
+            f"Final Decision: {final_status}\n"
         )
 
-        if st.button("🔄 Refresh Candidate List"):
+        st.info(
+            "The candidate's application has been updated. "
+            "The result can now be viewed on the Applications page."
+        )
 
+        if st.button("🔄 Continue to Next Candidate"):
             st.rerun()
 
     except Exception as e:
-
-        st.error(f"Error: {e}")
+        st.error(f"Could not save the assessment: {e}")

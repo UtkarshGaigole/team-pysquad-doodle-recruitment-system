@@ -242,3 +242,34 @@ def import_candidate_profiles(csv_path):
         )
 
     print(f"Imported {len(df)} candidate profiles into SQLite.")
+    
+def delete_application(application_id):
+    """Delete an application."""
+
+    with get_connection() as conn:
+
+        conn.execute(
+            """
+            DELETE FROM applications
+            WHERE id=?
+            """,
+            (application_id,),
+        )
+
+        conn.commit()
+        
+def application_exists(username):
+    """Check if an application already exists for a username."""
+
+    with get_connection() as conn:
+
+        result = conn.execute(
+            """
+            SELECT COUNT(*)
+            FROM applications
+            WHERE LOWER(username)=LOWER(?)
+            """,
+            (username,),
+        ).fetchone()
+
+    return result[0] > 0

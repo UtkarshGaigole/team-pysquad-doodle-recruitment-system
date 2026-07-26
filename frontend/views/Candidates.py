@@ -10,6 +10,10 @@ if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
 
 from utils.database import get_all_applications
+from utils.database import (
+    get_all_applications,
+    delete_application,
+)
 
 st.set_page_config(
     page_title="Applications",
@@ -164,3 +168,25 @@ st.dataframe(
     use_container_width=True,
     hide_index=True,
 )
+
+st.divider()
+
+st.subheader("Delete Application")
+
+selected = st.selectbox(
+    "Select Application ID",
+    df["id"],
+)
+
+if st.button(
+    "🗑 Delete Application",
+    type="primary",
+):
+
+    delete_application(selected)
+
+    st.success(
+        "Application deleted successfully."
+    )
+
+    st.rerun()
