@@ -289,16 +289,17 @@ Hello {candidate['username']},
 
 Your technical assessment has been completed.
 
-ML Screening Score : {ml_probability:.1%}
+Screening Score    : {ml_probability:.1%}
 Coding Score       : {coding_score}/10
 Combined Score     : {final_score:.1f}%
 
-Final Decision     : {final_status}
+Our HR will contact you soon!
 
 Thank you for participating in the recruitment process.
 
-Regards,
-HushHush Recruiter
+Thanks and Rgards,
+HR - Doodle.
+San-fransisco, CA, USA.
 """,
             language="text",
         )
