@@ -43,9 +43,12 @@ Shortlisted candidates proceed to a simulated technical interview. Recruiters ca
 ### Combined Recruitment Evaluation
 The final decision combines information from both stages of the recruitment process to prevent the final decision from depending entirely on one coding score, allowing strong GitHub profiles to contribute to the overall assessment. 
 
-**Example Weighted Evaluation:**
-*   **ML Screening:** 60%
-*   **Coding Challenge:** 40%
+**Weighted Evaluation:**
+*   **ML Screening:** 40%
+*   **Coding Challenge:** 60%
+*   **Technical minimum:** a coding score below 4/10 results in REJECT regardless of the ML score
+
+**Decision thresholds:** combined score ≥ 80% → HIRE · ≥ 60% → REVIEW · otherwise REJECT
 
 *(Note: The scoring system in this project is a simulation for educational purposes and should not be interpreted as a production hiring methodology.)*
 
