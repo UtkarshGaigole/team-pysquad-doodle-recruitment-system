@@ -113,7 +113,7 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     # (after lowercasing — GitHub logins are case-insensitive)
     # -----------------------------
     if "login" in df.columns:
-        df.drop_duplicates(subset="login", inplace=True)
+        df.drop_duplicates(subset="login", inplace=True, keep='last')
 
     # -----------------------------
     # Boolean columns
