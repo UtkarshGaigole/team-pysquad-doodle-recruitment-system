@@ -1,31 +1,53 @@
-# Custom exclusions
-data/
+# ---------------------------------------------------------------
+# Data
+# ---------------------------------------------------------------
+# The processed CSV is committed so the examiner can train/run
+# from a fresh clone. Strip PII columns (email, name, location,
+# bio, twitter_username, company) in preprocessing before pushing.
+# data/processed/candidates_processed.csv
+
+# Keep any scratch/intermediate outputs out, but track the folder
+# and the final processed CSV
+data/processed/*
+!data/processed/.gitkeep
+!data/processed/candidates_processed.csv
+
+# ---------------------------------------------------------------
+# Models — ignore serialized models in general, but the trained
+# demo model MUST be in the repo or the app crashes on clone
+# ---------------------------------------------------------------
+*.pkl
+*.joblib
+!models/rf_model.pkl
+
+# ---------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------
 __pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
 venv/
- 
-# VS Code specific files
-.vscode/
-!.vscode/extensions.json
-*.code-workspace
- 
-# Python standard distributions
-*.pyc
-*.pyo
-*.pyd
-.Python
 env/
-.env
-*.spec
- 
-# Unit test / coverage reports
-htmlcov/
+
+# ---------------------------------------------------------------
+# Testing
+# ---------------------------------------------------------------
 .pytest_cache/
 .coverage
-.coverage.*
- 
-# Jupyter Notebook
-.ipynb_checkpoints
- 
-# IDEs and other editors
+htmlcov/
+
+# ---------------------------------------------------------------
+# Jupyter
+# ---------------------------------------------------------------
+.ipynb_checkpoints/
+
+# ---------------------------------------------------------------
+# IDE / OS
+# ---------------------------------------------------------------
 .idea/
-*.swp
+.vscode/
+.DS_Store
