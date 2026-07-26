@@ -42,10 +42,10 @@ st.header("👨‍💻 Team")
 st.table(
     {
         "Member": [
-            "Aditya Pawar",
-            "Utkash AI Guy",
-            "Sree Lakshmi",
-            "Kalaivani",
+            "Aditya Sanjay Pawar",
+            "Utkarsh Anil Gaigole",
+            "Sreelakshmi Koyambrath Sivaraman",
+            "Kalaivani Sivakumar",
         ]
     }
 )
