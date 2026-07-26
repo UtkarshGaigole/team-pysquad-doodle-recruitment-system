@@ -14,7 +14,12 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-from utils.database import get_candidate_profile
+from src.data_collection.sources.github_source import GitHubSource
+from src.preprocessing.pre_processor import process_df
+from utils.database import (
+    get_candidate_profile,
+    upsert_candidate_profiles,
+)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -32,17 +37,106 @@ def load_model():
     return joblib.load(MODEL_PATH)
 
 
+def fetch_candidate_from_github(username: str) -> pd.DataFrame:
+    """Fetch, process, and store a single candidate from GitHub.
+
+    Returns the processed single-row DataFrame, or an empty
+    DataFrame if the GitHub user does not exist.
+
+    Raises
+    ------
+    ValueError
+        If the GitHub account is an organization (organizations
+        cannot be recruited as candidates).
+    """
+
+    import requests
+
+    source = GitHubSource()
+
+    try:
+        user = source._get_user_details(username)
+
+    except requests.exceptions.HTTPError as e:
+        status = (
+            e.response.status_code
+            if e.response is not None
+            else None
+        )
+
+        if status == 404:
+            # Genuinely does not exist on GitHub.
+            return pd.DataFrame()
+
+        if status in (401, 403, 429):
+            raise ValueError(
+                "GitHub API rate limit reached or access "
+                "denied. Set the GITHUB_TOKEN environment "
+                "variable and try again."
+            ) from e
+
+        raise ValueError(
+            f"GitHub API error while fetching "
+            f"'{username}': {e}"
+        ) from e
+
+    except requests.exceptions.RequestException as e:
+        raise ValueError(
+            f"Could not connect to GitHub: {e}"
+        ) from e
+
+    raw_df = pd.json_normalize([user])
+
+    if raw_df.iloc[0].get("type") != "User":
+        raise ValueError(
+            f"'{username}' is a GitHub organization, "
+            f"not an individual candidate."
+        )
+
+    processed_df = process_df(raw_df)
+
+    # Persist so future lookups hit the database directly.
+    upsert_candidate_profiles(processed_df)
+
+    return processed_df
+
+
 def get_candidate(username: str):
-    """Retrieve a candidate profile from SQLite."""
+    """Retrieve a candidate profile.
+
+    Looks up SQLite first; if the candidate is not yet in the
+    database, fetches their profile live from the GitHub API,
+    processes it, and stores it before returning.
+    """
 
     username = username.strip().lower()
 
     candidate_df = get_candidate_profile(username)
 
     if candidate_df.empty:
-        raise ValueError(
-            f"Candidate '{username}' not found in database."
+        print(
+            f"'{username}' not in database. "
+            f"Fetching live from GitHub..."
         )
+
+        fetched = fetch_candidate_from_github(username)
+
+        if fetched.empty:
+            raise ValueError(
+                f"Candidate '{username}' was not found in the "
+                f"database or on GitHub. Please check the "
+                f"username and try again."
+            )
+
+        # Re-read from SQLite so the row has the exact same
+        # schema/dtypes as candidates loaded the normal way.
+        candidate_df = get_candidate_profile(username)
+
+        if candidate_df.empty:
+            raise ValueError(
+                f"Candidate '{username}' could not be stored "
+                f"in the database."
+            )
 
     return candidate_df
 
