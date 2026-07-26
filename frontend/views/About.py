@@ -39,16 +39,36 @@ st.divider()
 
 st.header("👨‍💻 Team")
 
-st.table(
-    {
-        "Member": [
-            "Aditya Sanjay Pawar",
-            "Utkarsh Anil Gaigole",
-            "Sreelakshmi Koyambrath Sivaraman",
-            "Kalaivani Sivakumar",
-        ]
-    }
-)
+# Standardized the dictionary so everyone has a separate "name" and "role" key
+team_members = [
+    {"name": "Aditya Sanjay Pawar", "role": "Integration Lead", "image": "assets/AdityaPawar.jpg"},
+    {"name": "Utkarsh Anil Gaigole", "role": "Project Manager", "image": "assets/UtkarshGaigole.png"},
+    {"name": "Sreelakshmi Koyambrath Sivaraman", "role": "Business Lead", "image": "assets/Sreelakshmi.jpg"},
+    {"name": "Kalaivani Sivakumar", "role": "Machine Learning Lead", "image": "assets/KalaivaniSivakumar.jpeg"} 
+]
+
+# Loop through the list and create a row for each member
+for member in team_members:
+    col1, col2 = st.columns([1, 3]) 
+    
+    with col1:
+        try:
+            st.image(member["image"], width=150) 
+        except Exception:
+            st.write("🖼️") 
+        
+    with col2:
+        st.write("")
+        st.write("")
+        
+        # Display the name in bold H3
+        st.markdown(f"### **{member['name']}**")
+        
+        # Display the role right below it in italics
+        st.markdown(f"*{member['role']}*")
+        
+    st.write("") 
+    st.write("") 
 
 st.divider()
 
