@@ -1,6 +1,13 @@
 """
 GitHub Data Source
-Responsible for fetching candidate data from the GitHub API.
+
+Responsible for fetching candidate profile data from the GitHub API.
+
+Supports:
+- Bulk candidate collection
+- Collection starting after a specific GitHub user ID
+- Individual username lookup
+- Multiple username lookup
 """
 
 import os
@@ -9,122 +16,362 @@ import time
 import pandas as pd
 import requests
 
+
 BASE_URL = "https://api.github.com"
-GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")  # Recommended
+
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 
 HEADERS: dict[str, str] = {
     "Accept": "application/vnd.github+json",
 }
+
 if GITHUB_TOKEN:
     HEADERS["Authorization"] = f"Bearer {GITHUB_TOKEN}"
 
 
 class GitHubSource:
-    """GitHub implementation of the candidate data source.
+    """GitHub implementation of the candidate data source."""
 
-    Supports two modes via :meth:`fetch_candidates`:
-        - Bulk collection (``usernames=None``): pages through /users
-          until ``total_users`` profiles are collected.
-        - Targeted collection (``usernames="octocat"`` or a list):
-          fetches only those users and returns them in memory — nothing
-          is written to disk by this class in either mode.
-    """
-
-    def __init__(self, total_users: int = 500, per_page: int = 100):
+    def __init__(
+        self,
+        total_users: int = 500,
+        per_page: int = 100,
+        since: int = 0,
+    ):
         self.total_users = total_users
-        self.per_page = min(per_page, 100)  # GitHub max = 100
+        self.per_page = min(per_page, 100)
+        self.since = since
 
-    def _get_users(self, since: int = 0) -> list[dict]:
-        """Fetch a batch of GitHub users (summary records)."""
-        url = f"{BASE_URL}/users?per_page={self.per_page}&since={since}"
-        response = requests.get(url, headers=HEADERS, timeout=10)
+    def _get_users(
+        self,
+        since: int = 0,
+    ) -> list[dict]:
+        """Fetch a batch of GitHub users after a given GitHub ID."""
+
+        url = (
+            f"{BASE_URL}/users"
+            f"?per_page={self.per_page}"
+            f"&since={since}"
+        )
+
+        print(
+            f"GitHub request starting after ID: {since}"
+        )
+
+        response = requests.get(
+            url,
+            headers=HEADERS,
+            timeout=10,
+        )
+
         response.raise_for_status()
+
         return response.json()
 
-    def _get_user_details(self, username: str) -> dict:
-        """Fetch the complete profile of a single GitHub user."""
+    def _get_user_details(
+        self,
+        username: str,
+    ) -> dict:
+        """Fetch the complete GitHub profile for one user."""
+
         url = f"{BASE_URL}/users/{username}"
-        response = requests.get(url, headers=HEADERS, timeout=10)
+
+        response = requests.get(
+            url,
+            headers=HEADERS,
+            timeout=10,
+        )
+
         response.raise_for_status()
+
         return response.json()
 
-    def fetch_candidates(self, usernames: str | list[str] | None = None) -> pd.DataFrame:
-        """Fetch candidate information from GitHub.
-
-        Parameters
-        ----------
-        usernames : str | list[str] | None, optional
-            - ``None`` (default): bulk collection of ``total_users``
-              profiles by paging through the public /users endpoint.
-            - A single username (``"octocat"``) or list of usernames:
-              fetch exactly those profiles. Unknown users are skipped
-              with a warning instead of aborting the whole fetch.
-
-        Returns
-        -------
-        pd.DataFrame
-            One row per successfully fetched profile (empty DataFrame if
-            none succeeded). Purely in-memory — no file I/O.
+    def fetch_candidates(
+        self,
+        usernames: str | list[str] | None = None,
+    ) -> pd.DataFrame:
         """
+        Fetch candidate profiles.
+
+        If usernames is None:
+            Perform bulk collection.
+
+        If a username or list of usernames is provided:
+            Fetch only those specific users.
+        """
+
         if usernames is not None:
-            return self._fetch_by_usernames(usernames)
+            return self._fetch_by_usernames(
+                usernames
+            )
+
         return self._fetch_bulk()
 
-    # -----------------------------
-    # Targeted mode
-    # -----------------------------
+    def _fetch_by_usernames(
+        self,
+        usernames: str | list[str],
+    ) -> pd.DataFrame:
+        """Fetch one or more specific GitHub users."""
 
-    def _fetch_by_usernames(self, usernames: str | list[str]) -> pd.DataFrame:
-        """Fetch specific users by login; returns an in-memory DataFrame."""
         if isinstance(usernames, str):
             usernames = [usernames]
 
         candidates: list[dict] = []
-        for i, username in enumerate(usernames, start=1):
-            print(f"[{i}/{len(usernames)}] Fetching {username}")
+
+        total = len(usernames)
+
+        for index, username in enumerate(
+            usernames,
+            start=1,
+        ):
+
+            username = username.strip()
+
+            if not username:
+                continue
+
+            print(
+                f"[{index}/{total}] "
+                f"Fetching {username}"
+            )
+
             try:
-                candidates.append(self._get_user_details(username))
-                if i < len(usernames):  # be polite between calls
+
+                candidate = self._get_user_details(
+                    username
+                )
+
+                candidates.append(
+                    candidate
+                )
+
+                if index < total:
                     time.sleep(0.5)
+
+            except requests.exceptions.HTTPError as e:
+
+                status_code = (
+                    e.response.status_code
+                    if e.response is not None
+                    else None
+                )
+
+                if status_code == 404:
+
+                    print(
+                        f"Warning: GitHub user "
+                        f"'{username}' was not found."
+                    )
+
+                elif status_code == 403:
+
+                    print(
+                        "Warning: GitHub API request "
+                        "was forbidden. The API rate "
+                        "limit may have been reached."
+                    )
+
+                else:
+
+                    print(
+                        f"Warning: could not fetch "
+                        f"{username}: {e}"
+                    )
+
             except requests.exceptions.RequestException as e:
-                print(f"Warning: could not fetch {username}: {e}")
 
-        print(f"\nCollected {len(candidates)} candidate(s).")
-        return pd.json_normalize(candidates)
+                print(
+                    f"Warning: could not fetch "
+                    f"{username}: {e}"
+                )
 
-    # -----------------------------
-    # Bulk mode
-    # -----------------------------
+        print(
+            f"\nCollected "
+            f"{len(candidates)} candidate(s)."
+        )
+
+        if not candidates:
+            return pd.DataFrame()
+
+        return pd.json_normalize(
+            candidates
+        )
 
     def _fetch_bulk(self) -> pd.DataFrame:
-        """Page through /users until ``total_users`` profiles are collected."""
+        """
+        Fetch GitHub candidates in bulk.
+
+        Collection begins after self.since.
+
+        This allows the application to continue collecting
+        candidates after the highest GitHub ID already stored
+        in the database.
+        """
+
         all_candidates: list[dict] = []
-        since = 0
+
+        since = self.since
+
+        print(
+            f"Starting bulk collection after "
+            f"GitHub ID: {since}"
+        )
 
         while len(all_candidates) < self.total_users:
-            users = self._get_users(since)
-            if not users:
+
+            try:
+
+                users = self._get_users(
+                    since
+                )
+
+            except requests.exceptions.HTTPError as e:
+
+                status_code = (
+                    e.response.status_code
+                    if e.response is not None
+                    else None
+                )
+
+                if status_code == 403:
+
+                    print(
+                        "\nGitHub API rate limit reached "
+                        "or request was forbidden."
+                    )
+
+                else:
+
+                    print(
+                        f"\nGitHub API error: {e}"
+                    )
+
                 break
 
-            print(f"\nFetched batch of {len(users)} users")
+            except requests.exceptions.RequestException as e:
+
+                print(
+                    f"\nCould not connect to GitHub: {e}"
+                )
+
+                break
+
+            if not users:
+
+                print(
+                    "No additional GitHub users found."
+                )
+
+                break
+
+            print(
+                f"\nFetched batch of "
+                f"{len(users)} users"
+            )
 
             for user in users:
+
                 if len(all_candidates) >= self.total_users:
                     break
 
-                username = user["login"]
+                username = user.get("login")
+
+                if not username:
+                    continue
+
                 print(
-                    f"[{len(all_candidates) + 1}/{self.total_users}] "
+                    f"[{len(all_candidates) + 1}/"
+                    f"{self.total_users}] "
                     f"Fetching {username}"
                 )
+
                 try:
-                    all_candidates.append(self._get_user_details(username))
-                    time.sleep(0.5)
+
+                    candidate = (
+                        self._get_user_details(
+                            username
+                        )
+                    )
+
+                    all_candidates.append(
+                        candidate
+                    )
+
+                except requests.exceptions.HTTPError as e:
+
+                    status_code = (
+                        e.response.status_code
+                        if e.response is not None
+                        else None
+                    )
+
+                    if status_code == 404:
+
+                        print(
+                            f"User {username} "
+                            f"no longer exists."
+                        )
+
+                    elif status_code == 403:
+
+                        print(
+                            "GitHub API rate limit "
+                            "may have been reached."
+                        )
+
+                        if all_candidates:
+                            return pd.json_normalize(
+                                all_candidates
+                            )
+
+                        return pd.DataFrame()
+
+                    else:
+
+                        print(
+                            f"Error fetching "
+                            f"{username}: {e}"
+                        )
+
                 except requests.exceptions.RequestException as e:
-                    print(f"Error fetching {username}: {e}")
 
-            # Continue from the last user ID
-            since = users[-1]["id"]
+                    print(
+                        f"Error fetching "
+                        f"{username}: {e}"
+                    )
 
-        print(f"\nCollected {len(all_candidates)} candidates.")
-        return pd.json_normalize(all_candidates)
+                time.sleep(0.5)
+
+            new_since = users[-1].get("id")
+
+            if new_since is None:
+
+                print(
+                    "Could not determine the next "
+                    "GitHub user ID."
+                )
+
+                break
+
+            if new_since == since:
+
+                print(
+                    "GitHub pagination did not advance. "
+                    "Stopping collection."
+                )
+
+                break
+
+            since = new_since
+
+        print(
+            f"\nCollected "
+            f"{len(all_candidates)} candidates."
+        )
+
+        if not all_candidates:
+            return pd.DataFrame()
+
+        return pd.json_normalize(
+            all_candidates
+        )
