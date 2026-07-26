@@ -81,6 +81,22 @@ The final decision combines information from both stages of the recruitment proc
 
 ---
 
+## Data Privacy (GDPR)
+
+The problem statement requires the system to respect data privacy when analyzing publicly available data points. Publicly accessible data is still personal data under the GDPR, so the system applies the following principles:
+
+**Data minimization (Art. 5(1)(c)):** The screening model only needs activity metrics (repositories, gists, followers, following, account age). PII columns returned by the GitHub API — `name`, `email`, `location`, `bio`, `twitter_username`, `company` — are stripped at every persistence boundary by `drop_pii()` in `src/data_contract.py`, so they are never written to the raw CSV, the processed CSV, or the SQLite database. The database schema does not even contain these columns; a schema migration automatically scrubs them from databases created before this change.
+
+**Lawful basis (Art. 6(1)(f)):** Processing rests on legitimate interest — evaluating publicly shared professional activity for recruitment, comparable to a recruiter viewing a public profile. Only the minimal data needed for that purpose is retained.
+
+**Identification and contact:** The GitHub `login` is retained because it is strictly necessary to identify, screen, and contact a candidate. Any profile URL can be derived from it on demand rather than stored.
+
+**Retention:** Candidate profiles are kept only for the duration of the recruitment simulation and can be fully removed by deleting `data/` contents. A production system would add defined retention periods, a right-to-erasure workflow, and candidate notification at first contact (Art. 14).
+
+*(This is a student project; the measures above demonstrate privacy-by-design principles rather than a complete GDPR compliance program.)*
+
+---
+
 ## Technology Stack
 
 | Category | Technologies Used |

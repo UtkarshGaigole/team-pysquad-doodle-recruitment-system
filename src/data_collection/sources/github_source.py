@@ -141,6 +141,21 @@ class GitHubSource:
                     username
                 )
 
+                # Organizations cannot be recruited as candidates.
+                if candidate.get("type") != "User":
+
+                    print(
+                        f"Warning: '{username}' is a "
+                        f"{candidate.get('type', 'unknown')} "
+                        f"account, not an individual "
+                        f"candidate. Skipping."
+                    )
+
+                    if index < total:
+                        time.sleep(0.5)
+
+                    continue
+
                 candidates.append(
                     candidate
                 )
@@ -273,6 +288,21 @@ class GitHubSource:
 
                 if len(all_candidates) >= self.total_users:
                     break
+
+                # Organizations cannot be recruited as candidates.
+                # The /users listing already includes the account
+                # type, so skip them before spending an API call
+                # on their full profile.
+                if user.get("type") != "User":
+
+                    print(
+                        f"Skipping "
+                        f"{user.get('login', '<unknown>')} "
+                        f"(account type: "
+                        f"{user.get('type', 'unknown')})"
+                    )
+
+                    continue
 
                 username = user.get("login")
 
