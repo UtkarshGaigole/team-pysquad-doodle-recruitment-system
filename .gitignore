@@ -1,22 +1,24 @@
 # ---------------------------------------------------------------
-# Data — never push processed candidate data (contains PII:
-# names, emails, locations of real GitHub users)
+# Data
 # ---------------------------------------------------------------
-data/processed/candidates_processed.csv
+# The processed CSV is committed so the examiner can train/run
+# from a fresh clone. Strip PII columns (email, name, location,
+# bio, twitter_username, company) in preprocessing before pushing.
+# data/processed/candidates_processed.csv
 
-# Safety net: ignore any processed outputs, keep the folder tracked
+# Keep any scratch/intermediate outputs out, but track the folder
+# and the final processed CSV
 data/processed/*
 !data/processed/.gitkeep
-
-# Optional: uncomment to also keep the raw dataset out of the repo
-# data/raw/candidates_raw.csv
+!data/processed/candidates_processed.csv
 
 # ---------------------------------------------------------------
-# Models — never track serialized models (they can become massive)
+# Models — ignore serialized models in general, but the trained
+# demo model MUST be in the repo or the app crashes on clone
 # ---------------------------------------------------------------
 *.pkl
 *.joblib
-
+!models/rf_model.pkl
 
 # ---------------------------------------------------------------
 # Python
