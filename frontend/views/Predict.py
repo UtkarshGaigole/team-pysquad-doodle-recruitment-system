@@ -112,14 +112,18 @@ if submitted:
 
             st.success("✅ SHORTLISTED")
 
-            st.info(
-                """
-Congratulations!
+            st.code(
+                f"""
+This Candidate has successfully passed the initial Machine Learning screening.
 
-You successfully passed the initial Machine Learning screening.
+GitHub Hire Probability:
+{probability:.1%}
+
+Application ID:
+{application_id}
 
 The next stage is a technical coding challenge.
-A recruiter can now evaluate your coding performance
+A recruiter can now evaluate the coding performance
 from the **Coding Challenge** page.
 """
             )
@@ -135,9 +139,9 @@ Subject: Coding Challenge Invitation
 Congratulations!
 
 You passed the Machine Learning screening.
-
-GitHub Hire Probability:
-{probability:.1%}
+The next stage is a technical coding challenge.
+A recruiter can now evaluate your coding performance
+from the **Coding Challenge** page
 
 Application ID:
 {application_id}
